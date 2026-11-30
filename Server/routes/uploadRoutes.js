@@ -5,7 +5,7 @@ const upload = require('../utilities/multer');
 const router = express.Router()
 
 
-router.post("/uploadAudio", upload.single("audio"), uploadAudio)
+router.post("/uploadAudio", upload.single("Audio"), uploadAudio)
 router.get("/transcriptionStatus/:id", checkStatus)
 
 module.exports = router;
