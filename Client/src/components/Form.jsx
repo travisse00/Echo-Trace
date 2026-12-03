@@ -1,68 +1,151 @@
 // import React from 'react'
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
-  
+// FIX: Added useEffect so polling timers and in-flight requests can be cleaned up on unmount.
 
-  const url = import.meta.env.VITE_BACKEND_URL;
+const url = (import.meta.env.VITE_BACKEND_URL || "").trim().replace(/\/+$/, "");
+const hasBackendUrl = Boolean(url);
 
-  const fileTypes = [
-    "audio/mp3", "audio/mpeg", "audio/wav", "audio/bwf", "audio/pcm"
-  ]
+const allowedExtensions = [".mp3", ".mpeg", ".wav", ".bwf", ".pcm"];
+const allowedMimeTypes = new Set([
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/wav",
+  "audio/x-wav",
+  "audio/wave",
+  "audio/bwf",
+  "audio/x-bwf",
+  "audio/pcm",
+  "audio/l16",
+  "audio/x-pcm",
+]);
+const POLL_INTERVAL_MS = 2000;
+
+function isSupportedAudio(file) {
+  if (!file) return false;
+
+  const mime = (file.type || "").toLowerCase();
+
+  if (allowedMimeTypes.has(mime)) {
+    return true;
+  }
+
+  const name = (file.name || "").toLowerCase();
+  return allowedExtensions.some((extension) => name.endsWith(extension));
+}
+
+// FIX: Aligned the client allowlist with the server so both accept the same MP3/MPEG/WAV/BWF/PCM variants, including audio/x-wav.
 
 
 function Form() {
-
-  
 
   const [audio, setAudio] = useState(null)
   const [error, setError] = useState("")
   const [text, setText] = useState("")
   const [loading, setLoading] = useState(false)
-  // const [status, setStatus] = useState("")
 
   const audioRef = useRef(null)
+  const pollTimerRef = useRef(null)
+  const requestControllerRef = useRef(null)
+
+  function clearPollTimer() {
+    if (pollTimerRef.current) {
+      clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+  }
+
+  // FIX: Centralized timer cleanup so a stale poll cannot fire after a new upload, removal, or unmount.
+
+  function abortActiveRequest() {
+    if (requestControllerRef.current) {
+      requestControllerRef.current.abort();
+      requestControllerRef.current = null;
+    }
+  }
+
+  // FIX: Added request cancellation so removing or replacing a file stops the old network request too.
+
+  useEffect(() => {
+    return () => {
+      if (pollTimerRef.current) clearTimeout(pollTimerRef.current);
+      if (requestControllerRef.current) requestControllerRef.current.abort();
+    };
+  }, []);
+
+  // FIX: Cleanup on unmount prevents state updates and network work after the form is gone.
 
   function handleRemove() {
-    audioRef.current.value = "";
+    clearPollTimer();
+    abortActiveRequest();
+
+    if (audioRef.current) {
+      audioRef.current.value = "";
+    }
+
     setAudio(null)
-    // formData.delete("Audio")
+    setLoading(false)
+    setText("")
     setError("")
   }
 
-  // npm install -g @opencode/cli
+  // FIX: Removing a file now cancels polling/requests and clears loading/text so the user can start over.
 
   async function handleSelect(e) {
 
-    if(!e.target.files[0]) {
+    const file = e.target.files[0];
+
+    if(!file) {
       return setError("Please select a file");
     }
-    
 
-      if (!fileTypes.includes(e.target.files[0].type)){
+    clearPollTimer();
+    abortActiveRequest();
+    setLoading(false);
+    setText("");
+    setError("");
+
+    // FIX: Selecting a new file clears the previous transcript/loading state and cancels old polling.
+
+      if (!isSupportedAudio(file)){
         e.target.value = ""
         setAudio(null)
         return setError("Only audio files should be selected.")
       }
 
-      if (e.target.files[0].size > 26214400) {
+      if (file.size > 26214400) {
         e.target.value = ""
         setAudio(null)
         return setError("File must be less than or equal to 25mb")
       }
 
-      
-
     setError("")
-    setAudio(e.target.files[0])
+    setAudio(file)
     
   }
 
   async function sendAudio() {
+    if (loading) return;
+
     setError("")
+    setText("")
+
+    if (!hasBackendUrl) {
+      return setError("Backend URL is not configured. Set VITE_BACKEND_URL in Client/.env.")
+    }
+
+    // FIX: Added a guard so a missing VITE_BACKEND_URL shows a clear message instead of requesting undefined/...
+
     if(!audio) {
       return setError("Please select a file")
     }
+
+    clearPollTimer();
+    abortActiveRequest();
+
+    const controller = new AbortController();
+    requestControllerRef.current = controller;
 
     const formData = new FormData()
 
@@ -73,64 +156,90 @@ function Form() {
     try {
       const response = await fetch(`${url}/upload/uploadAudio`, {
         method: "POST",
-        body: formData
+        body: formData,
+        signal: controller.signal,
       })
 
+      const data = await response.json().catch(() => ({}));
+
       if(!response.ok) {
-        setError("An error occured")
+        setError(data.error || data.message || "An error occurred")
         setLoading(false)
+        return
       }
 
-      const { id } = await response.json();
+      // FIX: Upload failures now return immediately and show the server's error instead of continuing with an undefined id.
 
-      setTimeout(() => {
-        checkStatus(id)
-      }, 2000)
+      if (!data.id) {
+        setError("The upload succeeded but no transcription id was returned.")
+        setLoading(false)
+        return
+      }
+
+      // FIX: Guarded against a missing id before scheduling a status request.
+
+      pollTimerRef.current = setTimeout(() => {
+        checkStatus(data.id, controller.signal)
+      }, POLL_INTERVAL_MS)
 
     } catch (error) {
-      return setError(error.message)
-    } 
-  }
+      if (error.name === "AbortError") return;
 
-  async function checkStatus(id) {
-    try {
-      const res = await fetch(`${url}/upload/transcriptionStatus/${id}`)
-
-      if(!res.ok) {
-        return setError("An error occured")
-      }
-
-      const data = await res.json()
-
-      if (data.transcriptionResult.status === "processing") {
-        return setTimeout(() => {
-          checkStatus(id)
-        }, 2000)
-      }
-
-      if (data.transcriptionResult.status === "queued") {
-        return setTimeout(() => {
-          checkStatus(id)
-        }, 2000)
-      }
-
-      if (data.transcriptionResult.status === "error") {
-        return setError(data.error)
-      }
-        
-
-      if(data.transcriptionResult.status === "completed") {
-        return setText(data.transcriptionResult.text)
-      }
-
-      // setStatus(data.transcriptionResult.status)
-      console.log(data.transcriptionResult.status)
-
+      setError(error.message || "Network error")
       setLoading(false)
-    } catch (error) {
-      setError(error.message)
     }
   }
+
+  // FIX: Added abort support and guaranteed loading is cleared for every non-abort failure.
+
+  async function checkStatus(id, signal) {
+    try {
+      const res = await fetch(`${url}/upload/transcriptionStatus/${encodeURIComponent(id)}`, {
+        signal,
+      })
+
+      const data = await res.json().catch(() => ({}));
+
+      if(!res.ok) {
+        setError(data.error || data.message || "An error occurred")
+        setLoading(false)
+        return
+      }
+
+      const result = data.transcriptionResult;
+      const status = result?.status || data.status;
+
+      if (status === "processing" || status === "queued") {
+        pollTimerRef.current = setTimeout(() => {
+          checkStatus(id, signal)
+        }, POLL_INTERVAL_MS)
+        return
+      }
+
+      if (status === "error") {
+        setError(result?.error || data.error || "Transcription failed.")
+        setLoading(false)
+        return
+      }
+
+      if (status === "completed") {
+        setText(result?.text || data.text || "")
+        setLoading(false)
+        return
+      }
+
+      setError("Unexpected transcription status.")
+      setLoading(false)
+    } catch (error) {
+      if (error.name === "AbortError") return;
+
+      setError(error.message || "Network error")
+      setLoading(false)
+    }
+  }
+
+  // FIX: Handles both transcriptionResult.status and top-level status, clears loading on every terminal state, and surfaces upstream errors.
+
   return (
     <div className="group relative rounded-[1.9rem] border border-white/10 bg-panel/60 p-[1px] shadow-[0_40px_90px_-35px_rgba(0,0,0,0.9)] backdrop-blur-xl transition-transform duration-500 ease-out hover:-translate-y-1.5">
       <div className="pointer-events-none absolute inset-x-10 -top-px h-px bg-gradient-to-r from-transparent via-lime/80 to-transparent opacity-80" />
@@ -174,10 +283,11 @@ function Form() {
               handleSelect(e)
             }}
             name=""
-            accept="audio/MP3,audio/MPEG,audio/wav,audio/bwf,audio/pcm"
+            accept="audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/wave,audio/bwf,audio/x-bwf,audio/pcm,audio/l16,audio/x-pcm,.mp3,.mpeg,.wav,.bwf,.pcm"
             id="audio-input"
             className="mt-4 block w-full cursor-pointer bg-transparent font-mono text-[10px] leading-relaxed text-mauve file:mr-4 file:cursor-pointer file:rounded-full file:border-0 file:bg-lime file:px-4 file:py-2 file:font-mono file:text-[10px] file:uppercase file:tracking-[0.16em] file:text-ink file:shadow-[0_0_24px_-6px_rgba(220,243,107,0.7)] file:transition-colors file:duration-300 hover:file:bg-parchment"
           />
+          {/* FIX: Listed the exact accepted MIME types and extensions so the browser picker only offers files the client and server will actually accept. */}
         </div>
 
         {audio ? (
@@ -201,7 +311,7 @@ function Form() {
               </div>
               <div className="rounded-xl border border-white/5 bg-ink/50 p-3">
                 <p className="font-mono text-[9px] uppercase tracking-widest text-mauve">Audio Type</p>
-                <p className="mt-1 truncate font-mono text-[11px] text-parchment">{audio.type}</p>
+                <p className="mt-1 truncate font-mono text-[11px] text-parchment">{audio.type || "unknown"}</p>
               </div>
             </div>
 
@@ -264,9 +374,22 @@ function Form() {
           <div className="transcript-shell animate-rise relative mt-5 rounded-2xl border border-white/10 bg-parchment/[0.04] p-5">
             <div className="flex items-center justify-between gap-3">
               <p className="font-mono text-[9px] uppercase tracking-[0.28em] text-lime/80">02 / transcript</p>
-              <span aria-hidden="true" className="font-serif text-2xl italic leading-none text-sienna/70">“</span>
+              <div className="flex items-center gap-3">
+                <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-mauve/80">
+                  {text.trim().split(/\s+/).filter(Boolean).length} words
+                </span>
+                <span aria-hidden="true" className="font-serif text-2xl italic leading-none text-sienna/70">“</span>
+              </div>
             </div>
-            <p className="mt-3 whitespace-pre-wrap font-serif text-[1.35rem] leading-relaxed text-parchment/95">{text}</p>
+            <div
+              className="transcript-scroll mt-3 max-h-64 overflow-y-auto pr-3 sm:max-h-72"
+              role="region"
+              aria-label="Transcript text"
+              tabIndex={0}
+            >
+              <p className="whitespace-pre-wrap font-serif text-[1.2rem] leading-relaxed text-parchment/95 sm:text-[1.35rem]">{text}</p>
+            </div>
+            {/* FIX: Kept long transcripts inside a fixed-height scroll area with a word count so the page no longer grows to the full length of the text. */}
           </div>
         ) : null}
       </div>

@@ -37,7 +37,7 @@ function WavePanel() {
 function Ticker() {
   return (
     <div aria-hidden="true" className="relative z-10 overflow-hidden border-y border-lime/10 bg-lime/[0.035] py-3.5">
-      <div className="ticker-track flex w-max font-mono text-[10px] uppercase tracking-[0.32em] text-mauve/70">
+      <div className="animate-ticker flex w-max font-mono text-[10px] uppercase tracking-[0.32em] text-mauve/70">
         {[...tickerWords, ...tickerWords].map((word, index) => (
           <span key={index} className="flex items-center gap-10 pr-10">
             {word}
@@ -45,6 +45,7 @@ function Ticker() {
           </span>
         ))}
       </div>
+      {/* FIX: Replaced the undefined .ticker-track class with the animate-ticker utility so the ticker actually moves. */}
     </div>
   )
 }
