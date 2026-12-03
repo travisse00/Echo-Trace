@@ -73,26 +73,26 @@ const checkStatus = async (req, res) => {
 
     const transcriptionResult = await response.json();
 
-    let { statu, text, error } = transcriptionResult;
+    let { status , text, error } = transcriptionResult;
 
     
 
-    if (statu === "completed") {
+    if (status === "completed") {
         return res.status(200).json({message: "Transcription Completed.", transcriptionResult, text})
     }
 
-    if (statu === "processing") {
-        return res.status(200).json({message: `Transcription still ${statu}.`, statu})
+    if (status === "processing") {
+        return res.status(200).json({message: `Transcription still ${status}.`, status})
     }
 
-    if (statu === "queued") {
-        return res.status(200).json({message: `Transcription currently ${statu}.`, statu})
+    if (status === "queued") {
+        return res.status(200).json({message: `Transcription currently ${status}.`, status})
     }
 
-    if (statu === "error") {
+    if (status === "error") {
         return res.status(502).json({message: "Transcription failed.", error})
     } else {
-        return res.status(502).json({message: "Something went wrong", statu})
+        return res.status(502).json({message: "Something went wrong", status})
     }
     } catch (error) {
         return res.status(500).json({message: "Internal server error"})

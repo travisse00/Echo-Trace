@@ -10,6 +10,13 @@ app.use(express.json())
 
 const uploadRoutes = require("./routes/uploadRoutes")
 
+const logger = (req, res, next) => {
+    console.log(`${req.method} ${req.url}`)
+    next()
+}
+
+app.use(logger)
+
 app.use(cors());
 
 const PORT = process.env.PORT || 5001;
