@@ -351,7 +351,8 @@ function Form() {
         {error ? (
           <div role="alert" className="animate-shake mt-4 flex items-start gap-3 rounded-xl border border-sienna/30 bg-sienna/10 px-4 py-3 text-xs text-parchment/90">
             <span className="mt-0.5 font-mono font-medium text-sienna">!</span>
-            <span>{error}</span>
+            <span className="min-w-0 break-words">{error}</span>
+            {/* FIX: Allowed long error text to wrap instead of pushing the card wider than the phone screen. */}
           </div>
         ) : null}
 
@@ -389,7 +390,8 @@ function Form() {
               aria-label="Transcript text"
               tabIndex={0}
             >
-              <p className="whitespace-pre-wrap font-serif text-[1.2rem] leading-relaxed text-parchment/95 sm:text-[1.35rem]">{text}</p>
+              <p className="whitespace-pre-wrap break-words font-serif text-[1.2rem] leading-relaxed text-parchment/95 sm:text-[1.35rem]">{text}</p>
+              {/* FIX: Added break-words so an unbroken transcript token cannot force horizontal scrolling inside the transcript panel. */}
             </div>
             {/* FIX: Kept long transcripts inside a fixed-height scroll area with a word count so the page no longer grows to the full length of the text. */}
           </div>

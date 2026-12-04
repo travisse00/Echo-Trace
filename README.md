@@ -106,5 +106,8 @@ Source changes are marked with `FIX:` comments directly below the changed code. 
 - Added server contract tests (`Server/tests/contract.test.js`) and a `npm run check` syntax script.
 - Removed the unused `Client/src/App.css`, `Client/src/assets/*`, `Client/public/favicon.svg`, and `Client/public/icons.svg` files.
 - Aligned the client and server audio allowlists to the same MP3/MPEG/WAV/BWF/PCM MIME types and extensions.
+- Normalized CORS origins (trailing slashes removed) and enabled `trust proxy` so Render's forwarded headers work.
+- Changed the server `build` script to a syntax check so Render never starts a long-running server during the build step.
+- Fixed mobile overflow in the upload form and made long error/transcript text wrap.
 
 Authentication is intentionally not implemented in this demo. If you deploy it publicly, put it behind your own authentication/session layer and restrict `CLIENT_ORIGIN` to the real frontend origin.

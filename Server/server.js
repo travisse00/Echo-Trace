@@ -22,8 +22,10 @@ const defaultOrigins = [
 
 const allowedOrigins = (process.env.CLIENT_ORIGIN || defaultOrigins.join(","))
     .split(",")
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ""))
     .filter(Boolean);
+
+// FIX: Stripped trailing slashes from allowed origins. Browser Origin headers never include a trailing slash, so "https://example.com/" would never match and every production request would be rejected by CORS.
 
 const corsOptions = {
     origin(origin, callback) {
@@ -47,6 +49,10 @@ const apiLimiter = rateLimit({
 });
 
 // FIX: Added rate limiting to protect the paid AssemblyAI key from abuse and accidental polling floods.
+app.set("trust proxy", 1)
+
+// FIX: Trusted Render's single reverse-proxy hop so rate limiting sees the real client IP instead of the proxy IP, and express-rate-limit does not reject the forwarded header.
+
 app.use(express.json({ limit: "1mb" }))
 
 app.use(logger)
