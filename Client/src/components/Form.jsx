@@ -285,9 +285,9 @@ function Form() {
             name=""
             accept="audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/wave,audio/bwf,audio/x-bwf,audio/pcm,audio/l16,audio/x-pcm,.mp3,.mpeg,.wav,.bwf,.pcm"
             id="audio-input"
-            className="mt-4 block w-full cursor-pointer bg-transparent font-mono text-[10px] leading-relaxed text-mauve file:mr-4 file:cursor-pointer file:rounded-full file:border-0 file:bg-lime file:px-4 file:py-2 file:font-mono file:text-[10px] file:uppercase file:tracking-[0.16em] file:text-ink file:shadow-[0_0_24px_-6px_rgba(220,243,107,0.7)] file:transition-colors file:duration-300 hover:file:bg-parchment"
+            className="mt-4 block w-full min-w-0 max-w-full cursor-pointer bg-transparent font-mono text-[10px] leading-relaxed text-mauve file:mr-3 file:max-w-full file:cursor-pointer file:rounded-full file:border-0 file:bg-lime file:px-4 file:py-2 file:font-mono file:text-[10px] file:uppercase file:tracking-[0.16em] file:text-ink file:shadow-[0_0_24px_-6px_rgba(220,243,107,0.7)] file:transition-colors file:duration-300 hover:file:bg-parchment sm:file:mr-4"
           />
-          {/* FIX: Listed the exact accepted MIME types and extensions so the browser picker only offers files the client and server will actually accept. */}
+          {/* FIX: Added min-w-0/max-w-full and tighter mobile file-button spacing so the native file input never overflows the card on small screens. */}
         </div>
 
         {audio ? (
@@ -295,7 +295,7 @@ function Form() {
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-mono text-[9px] uppercase tracking-[0.26em] text-lime/70">Selected signal</p>
-                <p className="mt-1.5 truncate text-sm font-medium text-parchment">
+                <p className="mt-1.5 truncate text-sm font-medium text-parchment" title={audio.name}>
                   Audio Name: <span className="text-parchment/85">{audio.name}</span>
                 </p>
               </div>
@@ -303,17 +303,19 @@ function Form() {
                 ready
               </span>
             </div>
+            {/* FIX: Added title on the truncated file name so mobile users can still see the full name even when it is clipped. */}
 
-            <div className="mt-4 grid grid-cols-2 gap-2.5">
-              <div className="rounded-xl border border-white/5 bg-ink/50 p-3">
+            <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="min-w-0 rounded-xl border border-white/5 bg-ink/50 p-3">
                 <p className="font-mono text-[9px] uppercase tracking-widest text-mauve">Audio Size</p>
                 <p className="mt-1 font-mono text-sm text-lime">{(audio.size/1048576).toFixed(2)} mb</p>
               </div>
-              <div className="rounded-xl border border-white/5 bg-ink/50 p-3">
+              <div className="min-w-0 rounded-xl border border-white/5 bg-ink/50 p-3">
                 <p className="font-mono text-[9px] uppercase tracking-widest text-mauve">Audio Type</p>
-                <p className="mt-1 truncate font-mono text-[11px] text-parchment">{audio.type || "unknown"}</p>
+                <p className="mt-1 truncate font-mono text-[11px] text-parchment" title={audio.type || "unknown"}>{audio.type || "unknown"}</p>
               </div>
             </div>
+            {/* FIX: Stacked the file metadata on mobile and added min-w-0 so narrow screens do not force a horizontal overflow. */}
 
             <div aria-hidden="true" className="mt-4 flex h-7 items-end gap-[3px]">
               {[22, 46, 30, 68, 40, 84, 52, 96, 36, 72, 28, 56, 90, 44, 64, 26].map((height, index) => (

@@ -17,10 +17,7 @@ const logger = (req, res, next) => {
 }
 
 const defaultOrigins = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    "http://localhost:4173",
-    "http://127.0.0.1:4173",
+    "https://echo-trace-pi.vercel.app/",
 ];
 
 const allowedOrigins = (process.env.CLIENT_ORIGIN || defaultOrigins.join(","))
