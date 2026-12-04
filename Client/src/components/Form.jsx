@@ -263,9 +263,9 @@ function Form() {
           </div>
         </div>
 
-        <div className="relative mt-6 rounded-2xl border border-dashed border-white/15 bg-ink/60 p-4 transition-colors duration-300 hover:border-lime/40 focus-within:border-lime/60">
+        <div className="relative mt-6 overflow-hidden rounded-2xl border border-dashed border-white/15 bg-ink/60 p-4 transition-colors duration-300 hover:border-lime/40 focus-within:border-lime/60">
           <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-xl border border-lime/20 bg-lime/10 text-lime">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-lime/20 bg-lime/10 text-lime">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
                 <path d="M12 16V4m0 0L8 8m4-4 4 4" />
                 <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
@@ -285,9 +285,18 @@ function Form() {
             name=""
             accept="audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/wave,audio/bwf,audio/x-bwf,audio/pcm,audio/l16,audio/x-pcm,.mp3,.mpeg,.wav,.bwf,.pcm"
             id="audio-input"
-            className="mt-4 block w-full min-w-0 max-w-full cursor-pointer bg-transparent font-mono text-[10px] leading-relaxed text-mauve file:mr-3 file:max-w-full file:cursor-pointer file:rounded-full file:border-0 file:bg-lime file:px-4 file:py-2 file:font-mono file:text-[10px] file:uppercase file:tracking-[0.16em] file:text-ink file:shadow-[0_0_24px_-6px_rgba(220,243,107,0.7)] file:transition-colors file:duration-300 hover:file:bg-parchment sm:file:mr-4"
+            className="peer sr-only"
           />
-          {/* FIX: Added min-w-0/max-w-full and tighter mobile file-button spacing so the native file input never overflows the card on small screens. */}
+          <label
+            htmlFor="audio-input"
+            className="mt-4 inline-flex max-w-full cursor-pointer items-center rounded-full bg-lime px-4 py-2 font-mono text-[10px] uppercase tracking-[0.16em] text-ink shadow-[0_0_24px_-6px_rgba(220,243,107,0.7)] transition-colors duration-300 hover:bg-parchment peer-focus-visible:ring-2 peer-focus-visible:ring-lime peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-ink"
+          >
+            Choose file
+          </label>
+          <p className="mt-2 truncate font-mono text-[10px] text-mauve/80" title={audio?.name || ""}>
+            {audio ? audio.name : "No file chosen"}
+          </p>
+          {/* FIX: Replaced the native file input with a small label button and a separate truncated filename. Browsers render the native file input's filename at its full width on mobile, which forced the card wider than the screen; the hidden input still keeps all upload logic unchanged. */}
         </div>
 
         {audio ? (
